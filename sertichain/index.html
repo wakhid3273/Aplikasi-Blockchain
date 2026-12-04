@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SertiChain - Verifikasi Sertifikat dengan Blockchain</title>
+<title>SertiChain // Terminal Verifikasi Sertifikat Blockchain</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="hd"><div class="w"><div class="brand">
-<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="14" width="18" height="20" rx="4" fill="none" stroke="#e0b44f" stroke-width="4"/><rect x="27" y="14" width="18" height="20" rx="4" fill="none" stroke="#7fa2ff" stroke-width="4"/><path d="M19 24h10" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
-<div><h1>SertiChain</h1><p class="tagl">Verifikasi keaslian sertifikat digital dengan blockchain</p></div></div></div></header>
+<canvas id="mx" aria-hidden="true"></canvas>
+<div class="scanlines" aria-hidden="true"></div>
+<header class="hd"><div class="w"><div class="hd-top"><span class="sys-badge"><span class="dot"></span>NODE::LOCAL_LEDGER // CRYPTO::ECDSA-P256 + SHA-256</span><span class="sys-ver">[SYS_STATUS: READY]</span></div><div class="brand">
+<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="14" width="18" height="20" rx="4" fill="none" stroke="#00ff66" stroke-width="3.5"/><rect x="27" y="14" width="18" height="20" rx="4" fill="none" stroke="#00e5ff" stroke-width="3.5"/><path d="M19 24h10" stroke="#00ff66" stroke-width="3.5" stroke-linecap="round"/><circle cx="12" cy="24" r="2.2" fill="#00ff66"/><circle cx="36" cy="24" r="2.2" fill="#00e5ff"/></svg>
+<div><h1>SertiChain<span class="cur">_</span></h1><p class="tagl"><span class="prompt">&gt;_</span> Verifikasi keaslian sertifikat digital dengan blockchain</p></div></div></div></header>
 <div class="w">
 <div class="stats">
 <div class="st"><b id="sBlk">0</b><span>Blok di rantai</span></div>
