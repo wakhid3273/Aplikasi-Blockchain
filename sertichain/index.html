@@ -3,17 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SertiChain // Terminal Verifikasi Sertifikat Blockchain</title>
+<title>SertiChain — Sistem Verifikasi Sertifikat Digital Berbasis Blockchain</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="mx" aria-hidden="true"></canvas>
-<div class="scanlines" aria-hidden="true"></div>
-<header class="hd"><div class="w"><div class="hd-top"><span class="sys-badge"><span class="dot"></span>NODE::LOCAL_LEDGER // CRYPTO::ECDSA-P256 + SHA-256</span><span class="sys-ver">[SYS_STATUS: READY]</span></div><div class="brand">
-<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="14" width="18" height="20" rx="4" fill="none" stroke="#00ff66" stroke-width="3.5"/><rect x="27" y="14" width="18" height="20" rx="4" fill="none" stroke="#00e5ff" stroke-width="3.5"/><path d="M19 24h10" stroke="#00ff66" stroke-width="3.5" stroke-linecap="round"/><circle cx="12" cy="24" r="2.2" fill="#00ff66"/><circle cx="36" cy="24" r="2.2" fill="#00e5ff"/></svg>
-<div><h1>SertiChain<span class="cur">_</span></h1><p class="tagl"><span class="prompt">&gt;_</span> Verifikasi keaslian sertifikat digital dengan blockchain</p></div></div></div></header>
+<header class="hd"><div class="w"><div class="hd-top"><span class="sys-badge"><span class="dot"></span>Jaringan 3 Node Konsensus &middot; ECDSA P-256 &amp; SHA-256 (PoW)</span><span class="sys-ver">Status Sistem: Aktif</span></div><div class="brand">
+<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="10" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/><path d="M24 11l11 4.5v8.2c0 6.8-4.7 12.6-11 14.3-6.3-1.7-11-7.5-11-14.3v-8.2L24 11z" fill="none" stroke="#2dd4bf" stroke-width="2.5" stroke-linejoin="round"/><path d="M19.5 24.5l3 3 6.5-6.8" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div><h1>SertiChain</h1><p class="tagl">Sistem Verifikasi Integritas Sertifikat Digital Berbasis Blockchain</p></div></div></div></header>
 <div class="w">
 <div class="stats">
 <div class="st"><b id="sBlk">0</b><span>Blok di rantai</span></div>
@@ -70,14 +68,17 @@
 
 <section class="pane" id="chain">
 <div class="card">
-<h2>Pengujian keamanan</h2>
-<p>Validasi memeriksa tiap blok: hash cocok dengan isinya, tersambung ke blok sebelumnya, dan tanda tangan penerbit sah.</p>
+<h2>Jaringan Multi-Node &amp; Konsensus</h2>
+<p class="sub">Setiap blok baru disiarkan ke 3 node terdistribusi. Jika satu node diserang, mayoritas node (2/3) tetap menyimpan salinan ledger yang sah untuk pemulihan konsensus.</p>
+<div class="nodes-grid" id="nodesGrid"></div>
+</div>
+<div class="card">
+<h2>Audit &amp; Validasi Integritas Rantai</h2>
+<p>Sistem memeriksa integritas seluruh blok dari penyimpanan secara langsung: mencocokkan ulang hash SHA-256 &amp; Proof of Work, keterkaitan <code>previous hash</code> antar blok (termasuk efek berantai), serta keabsahan tanda tangan digital ECDSA penerbit.</p>
 <button class="btn" id="valBtn">Validasi rantai</button>
-<label for="atk" style="margin-top:14px">Simulasi serangan: pilih sertifikat yang akan diubah diam-diam</label>
-<select id="atk"></select>
-<button class="btn dng" id="atkBtn">Ubah data (serang)</button>
-<button class="btn sec" id="fixBtn">Pulihkan data</button>
-<button class="btn sec" id="rstBtn">Reset semua</button>
+<button class="btn sec" id="fixBtn">Sinkronisasi konsensus</button>
+<button class="btn sec" id="expBtn">Ekspor Ledger (JSON)</button>
+<button class="btn sec" id="rstBtn">Reset data demo</button>
 <div id="valOut"></div>
 </div>
 <h2>Peta rantai</h2>
@@ -90,34 +91,36 @@
 <div class="card">
 <h2>Cara kerja</h2>
 <ul>
-<li><b>Hash SHA-256</b>: file sertifikat diubah menjadi kode unik 64 karakter. Ubah satu huruf saja, kodenya berubah total.</li>
-<li><b>Tanda tangan digital ECDSA (P-256)</b>: penerbit menandatangani data sertifikat dengan kunci privat. Siapa pun bisa memeriksanya dengan kunci publik yang tercatat di blockchain.</li>
-<li><b>Blockchain</b>: tiap blok menyimpan hash blok sebelumnya. Mengubah satu blok membuat hash dan sambungannya tidak cocok, sehingga ketahuan.</li>
-<li><b>Proof of Work</b>: hash blok harus diawali tiga angka nol. Menemukan nonce yang memenuhinya butuh ribuan percobaan hash.</li>
+<li><b>Hash SHA-256</b>: file sertifikat diubah menjadi kode unik 64 karakter. Ubah satu huruf saja, kodenya berubah total (<i>Avalanche Effect</i>).</li>
+<li><b>Tanda tangan digital ECDSA (P-256)</b>: penerbit menandatangani data sertifikat dengan kunci privat. Siapa pun bisa memeriksanya dengan kunci publik yang tercatat di blok <code>ISSUER</code>.</li>
+<li><b>Rantai Hash &amp; Efek Berantai</b>: tiap blok menyimpan <i>timestamp</i> dan hash blok sebelumnya (<code>prev</code>). Mengubah satu blok merusak validitas blok tersebut sekaligus memutus rantai blok-blok sesudahnya.</li>
+<li><b>Proof of Work (PoW)</b>: hash blok harus diawali tiga angka nol (<code>000</code>). Menemukan <i>nonce</i> yang memenuhinya butuh ribuan percobaan komputasi.</li>
+<li><b>Simulasi Multi-Node &amp; Konsensus Mayoritas</b>: setiap blok baru direplikasi ke 3 node (Node A, B, C). Jika 1 node dimanipulasi, jaringan dapat memulihkannya melalui kesepakatan mayoritas (2 dari 3 node valid).</li>
 </ul>
 <h2>Aspek keamanan</h2>
 <div class="scroll"><table>
 <tr><th>Aspek</th><th>Diwujudkan lewat</th></tr>
-<tr><td>Integritas</td><td>Hash file dan rantai hash antar blok</td></tr>
-<tr><td>Autentikasi dan non-repudiation</td><td>Tanda tangan digital ECDSA penerbit</td></tr>
-<tr><td>Tamper-evident</td><td>Rantai blok dan proof of work</td></tr>
-<tr><td>Privasi</td><td>Blockchain menyimpan hash, bukan file</td></tr>
+<tr><td>Integritas</td><td>Hash file SHA-256, timestamp, dan rantai hash antar blok</td></tr>
+<tr><td>Autentikasi dan non-repudiation</td><td>Tanda tangan digital ECDSA (P-256) penerbit</td></tr>
+<tr><td>Tamper-evident</td><td>Rantai blok, efek berantai (cascading), dan Proof of Work</td></tr>
+<tr><td>Ketersediaan &amp; Konsensus</td><td>Replikasi ledger ke 3 node simulasi &amp; pemulihan konsensus mayoritas</td></tr>
+<tr><td>Privasi &amp; Efisiensi</td><td>Arsitektur hibrida: blockchain hanya menyimpan hash, bukan file asli</td></tr>
 </table></div>
 <h2 style="margin-top:14px">Penyimpanan data</h2>
-<p>Blockchain adalah penyimpanan datanya. Salinan rantai disimpan di localStorage browser, sehingga bersifat lokal per perangkat.</p>
+<p>Salinan ledger dari ketiga node simulasi disimpan secara lokal di <code>localStorage</code> browser dan dapat diekspor ke format JSON untuk keperluan audit atau dokumentasi.</p>
 <h2>Keterbatasan</h2>
 <ul>
 <li>Hanya sertifikat dari penerbit yang sudah mendaftarkannya yang dapat diverifikasi.</li>
 <li>Sistem menjamin file asli dan tidak berubah, bukan kebenaran isinya secara fakta.</li>
-<li>Prototipe ini satu node. Blockchain sungguhan memakai banyak node dan konsensus.</li>
-<li>Kunci privat disimpan di browser hanya untuk demo.</li>
+<li>Jaringan 3 node pada prototipe ini disimulasikan di dalam satu browser (belum lintas komputer via P2P TCP/WebSocket).</li>
+<li>Kunci privat penerbit disimpan di browser hanya untuk keperluan demonstrasi (bukan untuk produksi).</li>
 </ul>
 </div>
 </section>
 </div>
 
-<script src="js/crypto.js"></script>
-<script src="js/blockchain.js"></script>
-<script src="js/app.js"></script>
+<script src="js/crypto.js?v=4"></script>
+<script src="js/blockchain.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>
