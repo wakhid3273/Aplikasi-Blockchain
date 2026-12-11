@@ -1,100 +1,87 @@
 # SertiChain
 
 **SertiChain** adalah aplikasi web untuk **penerbitan dan verifikasi integritas sertifikat digital berbasis blockchain** (tugas mata kuliah Keamanan Informasi).  
-Aplikasi ini dirancang untuk mencegah pemalsuan sertifikat dan manipulasi data secara diam-diam (*insider threat*) dengan menggabungkan kriptografi **SHA-256**, tanda tangan digital **ECDSA (P-256)**, mekanisme **Proof of Work (PoW)**, serta **simulasi jaringan 3 node dengan konsensus mayoritas**.
+Aplikasi ini mengimplementasikan **Arsitektur Hibrida (*Off-chain Database* + *On-chain Blockchain*)** dengan menggabungkan:
+- **Database MySQL (Laragon / HeidiSQL)** + folder `uploads/` sebagai penyimpanan *Off-chain* (data sertifikat & file asli tetap tersimpan permanen meskipun halaman di-refresh),
+- **Hash SHA-256** (*Avalanche Effect*),
+- **Tanda Tangan Digital ECDSA (P-256)** untuk autentikasi penerbit (*non-repudiation*),
+- **Proof of Work (PoW)** dengan prefix kesulitan `000`, serta
+- **Jaringan 3 Node (`Node A`, `Node B`, `Node C`) & Konsensus Mayoritas (2/3)** sebagai penyimpanan *On-chain*.
 
-Seluruh sistem berjalan langsung di browser tanpa perlu instalasi atau server backend.
-
----
-
-## Fitur Utama & Metode yang Digunakan
-- **Hash SHA-256 (*Avalanche Effect*):** File sertifikat (PNG, JPG, PDF, SVG, dll.) diubah menjadi sidik jari digital 64 karakter heksadesimal. Perubahan 1 huruf/bit saja akan mengubah hash secara total.
-- **Tanda Tangan Digital ECDSA (P-256):** Penerbit menandatangani metadata & hash sertifikat dengan kunci privat; siapa pun dapat memverifikasinya memakai kunci publik yang tercatat di blok `ISSUER`.
-- **Struktur Rantai Hash & Efek Berantai (*Cascading*):** Setiap blok menyimpan `index`, `timestamp`, `data`, `previous hash`, `nonce`, dan `hash`. Perubahan pada satu blok akan merusak validitas blok tersebut sekaligus memutus rantai blok-blok sesudahnya.
-- **Proof of Work (PoW):** Setiap blok baru harus melalui proses mining hingga hash-nya diawali prefix kesulitan `000`.
-- **Arsitektur Hibrida (Off-chain File, On-chain Hash):** File asli tidak disimpan di dalam blockchain—hanya hash dan metadatanya yang dicatat demi efisiensi dan privasi.
-- **Simulasi Multi-Node & Konsensus Mayoritas:** Setiap blok baru direplikasi ke 3 node (**Node A (Utama)**, **Node B (Kampus)**, dan **Node C (Auditor)**). Jika 1 node dimanipulasi, mayoritas node (2 dari 3 node valid) dapat memulihkan node yang rusak.
+*(Aplikasi juga mendukung mode fallback otomatis di browser via `localStorage` jika dibuka langsung tanpa Laragon.)*
 
 ---
 
-## Cara Menjalankan
-1. Buka folder `sertichain/`.
-2. Klik dua kali `index.html` menggunakan browser modern (Chrome, Edge, atau Firefox).
-3. *(Opsional)* Jika ingin menjalankan lewat server lokal, jalankan di dalam folder `sertichain/`:
-   ```bash
-   python -m http.server 8000
+## Cara Menjalankan di Laragon (Disarankan — Mode Hybrid MySQL + Blockchain)
+
+1. Pastikan **Laragon** sudah aktif (klik **Start All** hingga Apache/Nginx dan MySQL berjalan).
+2. Pastikan folder proyek berada di dalam direktori `www` Laragon (misalnya `D:\laragon\www\Aplikasi-Blockchain\sertichain`).
+3. Buka browser dan akses:
    ```
-   lalu buka `http://localhost:8000` (atau gunakan ekstensi **Live Server** di VS Code).
+   http://localhost/Aplikasi-Blockchain/sertichain/
+   ```
+   *(Database `sertichain_db` beserta tabel `issuers` dan `certificates` akan otomatis dibuat pada akses pertama! File `database.sql` juga tersedia jika ingin di-import manual di HeidiSQL.)*
+4. Pastikan badge di kiri atas halaman bertuliskan:  
+   **`Mode Hybrid: MySQL (sertichain_db) + 3 Node Blockchain`**
 
 ---
 
-## Tutorial Simulasi & Pengujian (Panduan Demo)
+## Tutorial Simulasi & Pengujian (Panduan Demo Video)
 
-SertiChain sengaja **tidak** menyediakan tombol "serang" di dalam antarmuka agar realistis seperti aplikasi produksi. Pengujian manipulasi dilakukan langsung dari luar aplikasi (mengubah file sertifikat atau mengubah penyimpanan database di `localStorage`).
-
-### 1. Menerbitkan Sertifikat (Disarankan minimal 2 sertifikat)
-1. Buka tab **Terbitkan**.
-2. Pilih penerbit yang tersedia (atau buat penerbit baru di kolom *Nama penerbit baru* → klik **Buat penerbit dan kunci**).
-3. Isi **Nama penerima**, **Kegiatan**, **Peringkat**, **Tanggal**, dan **Nomor sertifikat**.
-4. Pada kolom **File sertifikat (opsional)**:
-   - Kamu bisa mengunggah file sertifikat sendiri (**PNG, JPG, PDF, dll.**), **atau**
-   - Biarkan kosong agar sistem otomatis membuatkan sertifikat contoh (`.svg`) yang bisa diunduh.
-5. Klik **Terbitkan ke blockchain** dan tunggu proses *mining* PoW selesai.
-6. Ulangi langkah 3–5 dengan nama berbeda untuk menerbitkan **sertifikat ke-2** (sehingga ada Blok `#2` dan Blok `#3` untuk mendemokan efek berantai).
+### 1. Menerbitkan Sertifikat (Minimal 2 Sertifikat)
+1. Buka tab **Terbitkan**, isi data sertifikat (Nama penerima, Kegiatan, Peringkat, Tanggal, Nomor sertifikat).
+2. Unggah file sertifikat (**PNG, JPG, PDF, dll.**) atau biarkan kosong untuk membuat sertifikat contoh `.svg`.
+3. Klik **Terbitkan ke blockchain**.
+4. Data & file tersimpan permanen di **MySQL (`sertichain_db.certificates`)** dan folder `uploads/`, sementara hash & tanda tangannya ditambang ke **3 Node Blockchain** (`storage/node_1.json` .. `node_3.json`).
+5. **Coba Refresh (`F5`):** semua sertifikat dan link file tetap muncul di tabel **Daftar Sertifikat Tersimpan**.
 
 ### 2. Verifikasi Keaslian & Uji Perubahan File (*Avalanche Effect*)
 1. Buka tab **Verifikasi**.
-2. **Uji file asli:** Unggah file sertifikat yang sama persis dengan yang tadi diterbitkan di kolom **Cek dengan file** → hasil: **Valid dan asli**.
-3. **Uji file palsu / diubah:**
-   - Unggah file lain yang belum pernah diterbitkan, **atau**
-   - Jika memakai file contoh `.svg`, buka file tersebut dengan **Notepad**, ubah 1 huruf saja, simpan, lalu unggah lagi → hasil: **Tidak valid** karena hash SHA-256 berubah total.
-4. Kamu juga bisa menguji pencarian lewat **Cek dengan nomor sertifikat**.
+2. Unggah file sertifikat **asli** → hasil: **Valid dan asli**.
+3. Unggah file lain / file yang sudah diubah 1 huruf → hasil: **Tidak valid** karena hash SHA-256 berubah total.
 
-### 3. Simulasi Serangan ke Penyimpanan Ledger (via DevTools `F12`)
-Skenario ini mensimulasikan peretas atau *insider threat* yang berhasil masuk langsung ke penyimpanan data (**Node A**) dan mengubah data sertifikat secara ilegal:
+### 3. Simulasi Serangan ke Database MySQL via HeidiSQL (*Insider Threat*)
+Skenario ini membuktikan bahwa meskipun admin/peretas berhasil masuk langsung ke database MySQL dan mengubah data secara ilegal, **Blockchain langsung mendeteksinya**:
 
-1. Tekan **`F12`** di browser, lalu buka tab **Console**.
-2. Jika Chrome menampilkan peringatan keamanan saat pertama kali *paste*, ketik `allow pasting` lalu tekan **Enter**.
-3. Jalankan perintah berikut untuk mengubah nama penerima **dan** hash pada **Node A, Blok `#2`** (agar terlihat deteksi manipulasi sekaligus **efek berantai** ke Blok `#3`):
-   ```js
-   let db = JSON.parse(localStorage.getItem('sertichain'));
-   db.nodes[0].chain[2].data.nama = 'NAMA PALSU';
-   db.nodes[0].chain[2].hash = '0009999999999999999999999999999999999999999999999999999999999999';
-   localStorage.setItem('sertichain', JSON.stringify(db));
-   ```
-   *(Jika hanya ingin menguji perubahan data tanpa mengubah hash blok, hapus baris ke-3.)*
-4. Kembali ke aplikasi dan buka tab **Rantai blok** (atau klik **Validasi rantai**).
+1. Di Laragon, klik tombol **Database** untuk membuka **HeidiSQL**.
+2. Buka database **`sertichain_db`** → klik tabel **`certificates`** → buka tab **Data**.
+3. Ubah langsung salah satu kolom (misalnya ubah **`nama`** menjadi `Budi` atau ubah **`peringkat`** dari `Juara 1` menjadi `Juara 3`), lalu **klik ikon centang hijau (`✓` Post)** atau klik baris lain hingga muncul query `UPDATE` di log bawah HeidiSQL.
+4. Kembali ke web **SertiChain**, buka tab **Rantai blok** (status tetap tenang sebelum diaudit), lalu klik **Validasi & Audit**.
 5. **Hasil yang terlihat:**
-   - Status rantai berubah menjadi **Rusak**.
-   - **Node A (Utama)** ditandai **RUSAK**, sedangkan **Node B (Kampus)** dan **Node C (Auditor)** tetap **UTUH**.
-   - Detail kesalahan menampilkan kerusakan pada Blok `#2` (hash tidak cocok & tanda tangan ECDSA tidak sah) dan Blok `#3` (rantai putus / efek berantai).
+   - Status di bagian atas langsung berubah merah menjadi **`DB Diubah!`**.
+   - Blok yang datanya dimanipulasi ditandai **`MYSQL DIUBAH`** pada Peta Rantai & Detail Blok (sementara rantai on-chain tetap utuh).
+   - Pada tabel **Daftar Sertifikat Tersimpan** dan kotak **Audit & Validasi Integritas**, sertifikat yang diubah langsung ditandai **`DIMANIPULASI DI MYSQL`** beserta detail kolom mana yang diubah (*nilai MySQL ≠ nilai sah di Blockchain*).
+6. Klik tombol **Pulihkan Database MySQL** di tab **Rantai blok** → baris MySQL yang dimanipulasi otomatis dikembalikan ke data asli yang tercatat di Blockchain!
 
-### 4. Pemulihan Data dengan Konsensus Mayoritas
-1. Masih di tab **Rantai blok**, klik tombol **Sinkronisasi konsensus**.
-2. Sistem memvalidasi seluruh node, mengambil rantai sah yang disepakati mayoritas (**2/3 node**: Node B & Node C), lalu memulihkan **Node A**.
-3. Status rantai dan seluruh node kembali **UTUH**, dan data nama pada Blok `#2` kembali ke nilai asli.
+### 4. Simulasi Serangan ke Ledger Blockchain (Node A) & Pemulihan Konsensus 3 Node
+1. Buka file `storage/node_1.json` (milik **Node A**) menggunakan Notepad/VS Code, ubah `nama` dan 1 huruf pada `hash` di Blok `#2`, lalu simpan.
+2. Klik **Validasi & Audit** di tab **Rantai blok** → **Node A** ditandai **`RUSAK`** (termasuk efek berantai ke Blok `#3`), sementara **Node B** dan **Node C** tetap **`UTUH`**.
+3. Klik **Sinkronisasi konsensus** → **Node A** otomatis dipulihkan dari kesepakatan mayoritas (**2/3 node**: Node B & Node C).
 
 ### 5. Ekspor Bukti Audit
-- Klik **Ekspor Ledger (JSON)** di tab **Rantai blok** untuk mengunduh file `sertichain-ledger.json` sebagai lampiran audit atau dokumentasi laporan.
+- Klik **Ekspor Ledger (JSON)** di tab **Rantai blok** untuk mengunduh `sertichain-ledger.json` sebagai lampiran laporan.
 
 ---
 
 ## Struktur Folder
 ```
 sertichain/
-  index.html          Kerangka halaman (tab, form, tombol)
-  css/style.css       Tampilan formal & akademik (variabel warna di :root)
+  index.html          Antarmuka web (Terbitkan, Verifikasi, Rantai blok, Penjelasan)
+  config.php          Konfigurasi koneksi MySQL Laragon (sertichain_db)
+  database.sql        Skema tabel MySQL (issuers & certificates)
+  api.php             Backend PHP REST API (MySQL Off-chain + 3 Node On-chain + upload file)
+  css/style.css       Tampilan formal & akademik
   js/crypto.js        SHA-256, konfigurasi ECDSA P-256, helper
-  js/blockchain.js    Struktur blok, mining PoW, ECDSA, multi-node, konsensus, validasi
-  js/app.js           Logika antarmuka: penerbitan, verifikasi, audit, QR, ekspor JSON
+  js/blockchain.js    Struktur blok, PoW, ECDSA, multi-node, konsensus, audit MySQL vs Blockchain
+  js/app.js           Logika antarmuka & interaksi pengguna
+  uploads/            Penyimpanan file sertifikat asli (Off-chain, dibuat otomatis)
+  storage/            Ledger 3 node terdistribusi: node_1.json, node_2.json, node_3.json (On-chain)
 ```
-Urutan pemuatan script di `index.html` penting: `crypto.js` → `blockchain.js` → `app.js`.
 
 ---
 
 ## Keterbatasan
-- Hanya sertifikat dari penerbit yang sudah mendaftarkannya yang dapat diverifikasi.
-- Sistem menjamin file asli dan tidak berubah sejak dicatat, bukan kebenaran isi secara faktual.
-- Jaringan 3 node pada prototipe ini disimulasikan di dalam satu browser (`localStorage`), belum lintas komputer melalui jaringan P2P sungguhan.
-- Kunci privat penerbit disimpan di browser hanya untuk keperluan demonstrasi (bukan untuk produksi).
-- Library QR dan font dimuat dari internet; tanpa koneksi internet, QR code tidak tampil.
+- Hanya sertifikat dari penerbit yang sudah terdaftar yang dapat diverifikasi.
+- Sistem menjamin keutuhan data & file sejak dicatat, bukan kebenaran faktual isinya.
+- Jaringan 3 node dijalankan secara lokal dalam satu server (`storage/node_1..3.json`), belum terdistribusi lintas komputer melalui jaringan P2P TCP/WebSocket.
+- Kunci privat penerbit disimpan untuk keperluan demonstrasi (bukan standar HSM produksi).

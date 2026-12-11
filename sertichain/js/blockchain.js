@@ -1,14 +1,14 @@
-/* BLOCKCHAIN.JS: inti blockchain. Struktur blok, mining (proof of work), tanda tangan digital, simulasi jaringan multi-node, konsensus mayoritas, penyimpanan, dan validasi rantai berantai. */
+/* BLOCKCHAIN.JS: inti blockchain. Struktur blok, mining (PoW), ECDSA P-256, simulasi 3 node, konsensus mayoritas, integrasi hybrid MySQL (Laragon) + fallback localStorage, dan validasi berantai. */
 const NODE_NAMES=['Node A (Utama)','Node B (Kampus)','Node C (Auditor)'];
 let nodes=NODE_NAMES.map((name,idx)=>({id:'NODE-'+(idx+1),name,chain:[]}));
-let chain=nodes[0].chain,keys={},liveKeys={},bad=new Set(),dl=null;
+let chain=nodes[0].chain,keys={},liveKeys={},dbCerts=[],bad=new Set(),dl=null,useApi=false,dbName='';
 
 const clone=o=>JSON.parse(JSON.stringify(o));
 function syncNodeRef(){chain=nodes[0].chain}
-function save(){
+function saveLocal(){
   try{localStorage.setItem('sertichain',JSON.stringify({nodes,keys}))}catch(e){}
 }
-function load(){
+function loadLocal(){
   try{
     const s=JSON.parse(localStorage.getItem('sertichain'));
     if(s&&Array.isArray(s.nodes)&&s.nodes.length===NODE_NAMES.length&&s.nodes[0].chain&&s.nodes[0].chain.length){
@@ -16,22 +16,79 @@ function load(){
     }
     if(s&&Array.isArray(s.chain)&&s.chain.length){
       nodes=NODE_NAMES.map((name,idx)=>({id:'NODE-'+(idx+1),name,chain:clone(s.chain)}));
-      keys=s.keys||{};syncNodeRef();save();return true;
+      keys=s.keys||{};syncNodeRef();saveLocal();return true;
     }
   }catch(e){}
   return false;
 }
+async function apiGet(action){
+  const r=await fetch('api.php?action='+encodeURIComponent(action),{cache:'no-store'});
+  const j=await r.json();
+  if(!r.ok||!j.ok)throw new Error(j.error||'Gagal menghubungi api.php');
+  return j;
+}
+async function apiPostJson(action,body){
+  const r=await fetch('api.php?action='+encodeURIComponent(action),{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  const j=await r.json();
+  if(!r.ok||!j.ok)throw new Error(j.error||'Gagal menyimpan ke api.php');
+  return j;
+}
+async function loadState(){
+  if(location.protocol.startsWith('http')){
+    try{
+      const s=await apiGet('state');
+      useApi=true;dbName=s.db||'sertichain_db';
+      nodes=s.nodes;keys=s.keys||{};dbCerts=s.certificates||[];
+      syncNodeRef();
+      return chain.length>0;
+    }catch(e){
+      console.warn('Mode lokal (api.php tidak aktif):',e.message);
+      useApi=false;dbCerts=[];
+    }
+  }
+  return loadLocal();
+}
 function resetNodes(){
   nodes=NODE_NAMES.map((name,idx)=>({id:'NODE-'+(idx+1),name,chain:[]}));
-  keys={};liveKeys={};bad=new Set();syncNodeRef();
+  keys={};liveKeys={};dbCerts=[];bad=new Set();syncNodeRef();
 }
 const bh=b=>sha(b.index+'|'+b.time+'|'+JSON.stringify(b.data)+'|'+b.prev+'|'+b.nonce);
-async function mine(data,tick){
+async function mineBlockObj(data,tick){
   const p=chain[chain.length-1];
   const b={index:chain.length,time:new Date().toISOString(),data,prev:p?p.hash:'0'.repeat(64),nonce:0};
   for(;;){b.hash=await bh(b);if(b.hash.startsWith(D))break;b.nonce++;if(tick&&b.nonce%150===0){tick(b);await new Promise(r=>setTimeout(r,0))}}
+  return b;
+}
+async function mine(data,tick,privKeyForApi=null){
+  const b=await mineBlockObj(data,tick);
+  if(useApi){
+    await apiPostJson('save_block',{block:b,privKey:privKeyForApi});
+  }
   nodes.forEach(n=>n.chain.push(clone(b)));
-  syncNodeRef();save();return b;
+  syncNodeRef();
+  if(!useApi)saveLocal();
+  return b;
+}
+async function mineAndSaveCert(data,fileObj,svgText,tick){
+  const b=await mineBlockObj(data,tick);
+  let fileInfo=null;
+  if(useApi){
+    const fd=new FormData();
+    fd.append('block',JSON.stringify(b));
+    if(fileObj)fd.append('file',fileObj,fileObj.name);
+    else if(svgText)fd.append('svg',svgText);
+    const r=await fetch('api.php?action=issue_cert',{method:'POST',body:fd});
+    const j=await r.json();
+    if(!r.ok||!j.ok)throw new Error(j.error||'Gagal menyimpan sertifikat ke MySQL');
+    fileInfo=j;
+  }
+  nodes.forEach(n=>n.chain.push(clone(b)));
+  syncNodeRef();
+  if(!useApi)saveLocal();
+  else await loadState();
+  return {block:b,fileInfo};
 }
 const msgOf=d=>[d.certId,d.issuerId,d.nama,d.kegiatan,d.peringkat,d.tanggal,d.fileHash].join('|');
 async function sign(privJwk,msg,issuerId){
@@ -56,7 +113,7 @@ async function addIssuer(name){
   const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),priv=await crypto.subtle.exportKey('jwk',kp.privateKey);
   const id=name.replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase()+'-'+(chain.filter(b=>b.data.type==='ISSUER').length+1);
   keys[id]=priv;liveKeys[id]=kp.privateKey;
-  await mine({type:'ISSUER',id,name,pub});
+  await mine({type:'ISSUER',id,name,pub},null,priv);
   return id;
 }
 async function validateChain(c){
@@ -87,6 +144,37 @@ async function validate(){
   const r=await validateChain(chain);
   bad=r.badSet;
   return r.err;
+}
+async function auditOffchainDb(){
+  if(!useApi)return [];
+  const res=[];
+  const certMap={};
+  certs().forEach(b=>{certMap[b.data.certId]=b});
+  for(const row of dbCerts){
+    const blk=certMap[row.cert_id]||null;
+    const dbPayload=[row.cert_id,row.issuer_id,row.nama,row.kegiatan,row.peringkat,row.tanggal,row.file_hash].join('|');
+    const dbHash=await sha(dbPayload);
+    if(!blk){
+      res.push({row,blk:null,ok:false,diffs:['Sertifikat ada di MySQL tetapi TIDAK tercatat di Blockchain (data sisipan ilegal).'],dbHash,chainHash:null,fileTampered:false});
+      continue;
+    }
+    const d=blk.data;
+    const chainHash=await sha(msgOf(d));
+    const diffs=[];
+    if(row.nama!==d.nama)diffs.push(`nama: "${row.nama}" (MySQL) ≠ "${d.nama}" (Blockchain)`);
+    if(row.kegiatan!==d.kegiatan)diffs.push(`kegiatan: "${row.kegiatan}" (MySQL) ≠ "${d.kegiatan}" (Blockchain)`);
+    if(row.peringkat!==d.peringkat)diffs.push(`peringkat: "${row.peringkat}" (MySQL) ≠ "${d.peringkat}" (Blockchain)`);
+    if(row.tanggal!==d.tanggal)diffs.push(`tanggal: "${row.tanggal}" (MySQL) ≠ "${d.tanggal}" (Blockchain)`);
+    if(row.issuer_name!==d.issuerName)diffs.push(`issuer_name: "${row.issuer_name}" (MySQL) ≠ "${d.issuerName}" (Blockchain)`);
+    if(row.file_hash!==d.fileHash)diffs.push(`file_hash di MySQL berbeda dari Blockchain`);
+    let fileTampered=false;
+    if(row.file_exists&&row.disk_file_hash&&row.disk_file_hash!==d.fileHash){
+      fileTampered=true;
+      diffs.push('File fisik di folder uploads/ telah dimodifikasi (hash file tidak cocok dengan Blockchain)');
+    }
+    res.push({row,blk,ok:diffs.length===0&&dbHash===chainHash,diffs,dbHash,chainHash,fileTampered});
+  }
+  return res;
 }
 async function getNodesStatus(){
   const list=[];
@@ -121,7 +209,9 @@ async function syncConsensus(){
       repaired.push(nodes[idx].name);
     }
   }
-  syncNodeRef();bad=new Set();save();
+  syncNodeRef();bad=new Set();
+  if(useApi)await apiPostJson('sync_nodes',{nodes});
+  else saveLocal();
   return {
     ok:true,
     agreed:best.count,
@@ -132,7 +222,22 @@ async function syncConsensus(){
       :`Seluruh ${nodes.length} node sudah sinkron dan valid.`
   };
 }
+async function restoreDbFromBlockchain(){
+  if(!useApi)return {ok:false,message:'Fitur ini hanya aktif pada mode Laragon (MySQL).'};
+  const errs=await validate();
+  if(errs.length){
+    const c=await syncConsensus();
+    if(!c.ok)return {ok:false,message:'Rantai blockchain sedang tidak valid dan konsensus gagal.'};
+  }
+  const payload=certs().map(b=>({
+    certId:b.data.certId,issuerId:b.data.issuerId,issuerName:b.data.issuerName,
+    nama:b.data.nama,kegiatan:b.data.kegiatan,peringkat:b.data.peringkat,
+    tanggal:b.data.tanggal,fileHash:b.data.fileHash,blockIndex:b.index
+  }));
+  const r=await apiPostJson('restore_db',{certs:payload});
+  await loadState();
+  return {ok:true,message:`Database MySQL berhasil dipulihkan dari Blockchain (${r.updated} baris diperbaiki).`};
+}
 const issuers=()=>chain.filter(b=>b.data.type==='ISSUER').map(b=>b.data);
 const certs=()=>chain.filter(b=>b.data.type==='CERT');
 const sh=h=>h.slice(0,12)+'…'+h.slice(-6);
-

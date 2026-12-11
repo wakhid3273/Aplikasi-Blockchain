@@ -159,6 +159,8 @@ code{
 .mb b{display:block;font-size:.92rem;color:var(--navy);margin-bottom:2px}
 .mb.bad{border-color:var(--no);background:var(--nob)}
 .mb.bad b{color:var(--no)}
+.mb.wn{border-color:var(--wnln);background:var(--wnb)}
+.mb.wn b{color:#92400e}
 .lk{flex:none;width:24px;height:2px;background:#94a3b8}
 .lk.bad{background:var(--no)}
 
@@ -174,6 +176,7 @@ code{
 .node-badge{padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.02em}
 .node-badge.ok{background:var(--okb);color:var(--ok);border:1px solid var(--okln)}
 .node-badge.no{background:var(--no);color:#ffffff}
+.node-badge.wn{background:var(--wnb);color:#92400e;border:1px solid var(--wnln)}
 
 .chain{border-left:2px solid #cbd5e1;padding-left:22px;margin-left:10px}
 .blk{
@@ -187,6 +190,8 @@ code{
 }
 .blk.bad{border-color:var(--noln);background:var(--nob)}
 .blk.bad::before{background:var(--no)}
+.blk.wn{border-color:var(--wnln);background:var(--wnb)}
+.blk.wn::before{background:#d97706}
 .blk h3{margin:0 0 10px;font-size:.96rem;color:var(--navy);font-weight:700}
 .kv{display:grid;grid-template-columns:145px 1fr;gap:6px 12px;font-size:.84rem}
 .kv span:nth-child(odd){color:var(--mut);font-weight:600}
@@ -194,6 +199,7 @@ code{
   display:inline-block;padding:2px 8px;margin-left:6px;border-radius:999px;
   font-size:.72rem;font-weight:700;background:var(--no);color:#ffffff;letter-spacing:.03em;
 }
+.tag.wn{background:#d97706;color:#ffffff}
 
 .cert{
   position:relative;
@@ -224,6 +230,9 @@ table{border-collapse:collapse;width:100%;font-size:.86rem}
 td,th{border:1px solid var(--ln);padding:10px 12px;text-align:left;vertical-align:top}
 th{background:var(--sf2);color:var(--navy);font-weight:700;font-size:.8rem}
 .scroll{overflow-x:auto}
+.row-bad{background:var(--nob)}
+.diff-list{margin:4px 0 0;padding-left:16px;color:#991b1b;font-size:.78rem}
+.diff-list li{margin-bottom:2px}
 
 @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.pane.on{animation:none}}
